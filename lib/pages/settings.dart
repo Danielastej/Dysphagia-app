@@ -12,8 +12,9 @@ class Settings extends StatefulWidget {
 class _SettingsState extends State<Settings> {
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    if (mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+    }
   }
   @override
   Widget build(BuildContext context) {

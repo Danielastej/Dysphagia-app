@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:a_dysfagie/data/html_zobrazovac.dart';
+import 'package:a_dysfagie/data/html_reader.dart';
 
-class InfoKarta extends StatelessWidget {
-  final String nadpis;
+class InfoCard extends StatelessWidget {
+  final String title;
   final String htmlPath;
-  const InfoKarta({
+  const InfoCard({
     super.key,
-    required this.nadpis,
+    required this.title,
     required this.htmlPath
   });
 
@@ -20,7 +20,7 @@ class InfoKarta extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16,vertical: 8),
         title: Text(
-          nadpis,
+          title,
           style: TextStyle(
               color: Colors.teal[700],
               fontSize: 22),
@@ -28,8 +28,8 @@ class InfoKarta extends StatelessWidget {
         onTap: (){
           Navigator.push(context,
               MaterialPageRoute(
-                  builder: (context) => HtmlDetailPage(
-                      nadpis: nadpis,
+                  builder: (context) => HtmlPage(
+                      title: title,
                       htmlPath: htmlPath
                   ),
               ),

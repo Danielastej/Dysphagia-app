@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-class HtmlDetailPage extends StatefulWidget {
-  final String nadpis;
+class HtmlPage extends StatefulWidget {
+  final String title;
   final String htmlPath;
 
-  const HtmlDetailPage({
+  const HtmlPage({
     super.key,
-    required this.nadpis,
+    required this.title,
     required this.htmlPath
   });
 
   @override
-  State<HtmlDetailPage> createState() => _HtmlDetailPageState();
+  State<HtmlPage> createState() => _HtmlPageState();
 }
 
-class _HtmlDetailPageState extends State<HtmlDetailPage> {
+class _HtmlPageState extends State<HtmlPage> {
   late final WebViewController _controller;
   @override
   void initState(){
@@ -29,7 +29,7 @@ class _HtmlDetailPageState extends State<HtmlDetailPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.nadpis, style: TextStyle(color: Colors.white)),
+        title: Text(widget.title, style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.teal[700],
       ),
       body: WebViewWidget(controller: _controller),

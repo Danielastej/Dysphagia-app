@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:a_dysfagie/models/cvik.dart';
-import 'package:a_dysfagie/data/cviky_data.dart';
-import 'package:a_dysfagie/pages/cviceni.dart';
+import 'package:a_dysfagie/models/exercise.dart';
+import 'package:a_dysfagie/data/exercise_data.dart';
+import 'package:a_dysfagie/pages/exercise_go.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -69,11 +69,11 @@ class _HomeState extends State<Home> {
             child: Center(
               child: InkWell(
                 onTap: () async {
-                  List<Cvik> kProcviceni = [];
+                  List<Exercise> exercisesToPractice = [];
 
                   if (widget.isDemoMode) {
                     // V Ukázkovém/Demo režimu lékaře jsou přístupné všechny cviky
-                    kProcviceni = vsechnyCviky;
+                    exercisesToPractice = allExercises;
                   } else {
                     // 1. Zjistíme ID přihlášeného pacienta
                     final user = FirebaseAuth.instance.currentUser;
@@ -88,8 +88,8 @@ class _HomeState extends State<Home> {
                         List<dynamic> assignedNames = docSnap.get('exercises') ?? [];
 
                         // 3. Vybereme pouze ty cviky z aplikace, které má pacient přiřazené od lékaře
-                        kProcviceni = vsechnyCviky
-                            .where((cvik) => assignedNames.contains(cvik.nazev))
+                        exercisesToPractice = allExercises
+                            .where((exercise) => assignedNames.contains(exercise.name))
                             .toList();
                       }
                     }
@@ -97,7 +97,7 @@ class _HomeState extends State<Home> {
 
                   if (!mounted) return;
 
-                  if (kProcviceni.isEmpty) {
+                  if (exercisesToPractice.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: const Text('Nemáte od lékaře přiřazené žádné cviky.'),
@@ -108,7 +108,7 @@ class _HomeState extends State<Home> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => Cviceni(vybraneCviky: kProcviceni),
+                        builder: (context) => ExerciseGo(chosenExercises: exercisesToPractice),
                       ),
                     );
                   }
@@ -138,67 +138,74 @@ class _HomeState extends State<Home> {
           ),
           Container(
             color: Colors.teal[700],
-            padding: EdgeInsets.symmetric(vertical: 30,horizontal: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: (){
-                    Navigator.pushNamed(context, '/informace');
-                  },
-                  icon: Icon(
-                      Icons.lightbulb_outline_rounded
-                  ),
-                  iconSize: 70,
-                  color: Colors.white,
-                  style: IconButton.styleFrom(
-                    shape: CircleBorder(
-                      side: BorderSide(color: Colors.white,width: 3),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      onPressed: (){
+                        Navigator.pushNamed(context, '/information');
+                      },
+                      icon: Icon(
+                          Icons.lightbulb_outline_rounded
+                      ),
+                      iconSize: 70,
+                      color: Colors.white,
+                      style: IconButton.styleFrom(
+                        shape: CircleBorder(
+                          side: BorderSide(color: Colors.white,width: 3),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: (){},
-                  icon: Icon(
-                      Icons.bar_chart
-                  ),
-                  iconSize: 70,
-                  color: Colors.white,
-                  style: IconButton.styleFrom(
-                    shape: CircleBorder(
-                      side: BorderSide(color: Colors.white,width: 3),
+                    IconButton(
+                      onPressed: (){
+                        Navigator.pushNamed(context, '/statistics');
+                      },
+                      icon: Icon(
+                          Icons.bar_chart
+                      ),
+                      iconSize: 70,
+                      color: Colors.white,
+                      style: IconButton.styleFrom(
+                        shape: CircleBorder(
+                          side: BorderSide(color: Colors.white,width: 3),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: (){},
-                  icon: Icon(
-                      Icons.email_outlined
-                  ),
-                  iconSize: 70,
-                  color: Colors.white,
-                  style: IconButton.styleFrom(
-                    shape: CircleBorder(
-                      side: BorderSide(color: Colors.white,width: 3),
+                    IconButton(
+                      onPressed: (){},
+                      icon: Icon(
+                          Icons.email_outlined
+                      ),
+                      iconSize: 70,
+                      color: Colors.white,
+                      style: IconButton.styleFrom(
+                        shape: CircleBorder(
+                          side: BorderSide(color: Colors.white,width: 3),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: (){
-                    Navigator.pushNamed(context, '/nastaveni');
-                  },
-                  icon: Icon(
-                      Icons.settings
-                  ),
-                  iconSize: 70,
-                  color: Colors.white,
-                  style: IconButton.styleFrom(
-                    shape: CircleBorder(
-                      side: BorderSide(color: Colors.white,width: 3),
+                    IconButton(
+                      onPressed: (){
+                        Navigator.pushNamed(context, '/settings');
+                      },
+                      icon: Icon(
+                          Icons.settings
+                      ),
+                      iconSize: 70,
+                      color: Colors.white,
+                      style: IconButton.styleFrom(
+                        shape: CircleBorder(
+                          side: BorderSide(color: Colors.white,width: 3),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ],

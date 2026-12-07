@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:a_dysfagie/models/cvik.dart';
-import 'package:a_dysfagie/data/cviky_data.dart';
+import 'package:a_dysfagie/models/exercise.dart';
+import 'package:a_dysfagie/data/exercise_data.dart';
 import 'package:a_dysfagie/pages/home.dart';
 
 class DoctorHome extends StatefulWidget {
@@ -17,7 +17,7 @@ class _DoctorHomeState extends State<DoctorHome> {
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
-    Navigator.pushReplacementNamed(context, '/login');
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
   void _showAddPatientDialog() {
@@ -80,27 +80,33 @@ class _DoctorHomeState extends State<DoctorHome> {
     );
   }
 
-  void _editPatientExercises(String patientId, String patientName) async {
+  void _configurePatientExercises(String patientId, String patientName) async {
     // Načteme stávající nastavené cviky pacienta z Firestore
     final docSnap = await FirebaseFirestore.instance
         .collection('assigned_exercises')
         .doc(patientId)
         .get();
 
+    // Množina platných názvů cviků (odfiltruje dříve uložené posturální techniky)
+    final validExerciseNames = allExercises.map((e) => e.name).toSet();
+
     List<String> currentAssigned = [];
     String frequency = '3x týdně';
 
     if (docSnap.exists) {
-      currentAssigned = List<String>.from(docSnap.get('exercises') ?? []);
+      final rawAssigned = List<String>.from(docSnap.get('exercises') ?? []);
+      currentAssigned = rawAssigned
+          .where((name) => validExerciseNames.contains(name))
+          .toList();
       frequency = docSnap.get('frequency') ?? '3x týdně';
     }
 
-    // Seskupíme všech 36 cviků ze souboru cviky_data.dart podle kategorie
-    final Map<String, List<Cvik>> cvikyPodleKategorie = {};
-    for (var cvik in vsechnyCviky) {
-      cvikyPodleKategorie.putIfAbsent(cvik.kategorie, () => []).add(cvik);
+    // Seskupíme všech 30 cviků ze souboru exercise_data.dart podle kategorie
+    final Map<String, List<Exercise>> exercisesByCategory = {};
+    for (var exercise in allExercises) {
+      exercisesByCategory.putIfAbsent(exercise.category, () => []).add(exercise);
     }
-    final kategorieList = cvikyPodleKategorie.keys.toList();
+    final categoryList = exercisesByCategory.keys.toList();
 
     if (!mounted) return;
 
@@ -113,127 +119,130 @@ class _DoctorHomeState extends State<DoctorHome> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            return SizedBox(
-              // Okno zabere 80 % výšky obrazovky, aby se seznam pohodlně posouval
-              height: MediaQuery.of(context).size.height * 0.8,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: 20,
-                  left: 20,
-                  right: 20,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cviky pro: $patientName',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Vybráno cviků: ${currentAssigned.length}',
-                      style: TextStyle(
-                        color: Colors.teal[700],
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Posouvatelný seznam kategorií a cviků
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: kategorieList.length,
-                        itemBuilder: (context, index) {
-                          final kategorie = kategorieList[index];
-                          final cvikyVKategorii = cvikyPodleKategorie[kategorie]!;
-
-                          // Spočítáme, kolik cviků v této kategorii už je zaškrtnutých
-                          final pocetVybranych = cvikyVKategorii
-                              .where((c) => currentAssigned.contains(c.nazev))
-                              .length;
-
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ExpansionTile(
-                              initiallyExpanded: pocetVybranych > 0,
-                              title: Text(
-                                kategorie,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              subtitle: pocetVybranych > 0
-                                  ? Text(
-                                'Vybráno: $pocetVybranych z ${cvikyVKategorii.length}',
-                                style: TextStyle(color: Colors.teal[700]),
-                              )
-                                  : null,
-                              children: cvikyVKategorii.map((cvik) {
-                                final isChecked = currentAssigned.contains(cvik.nazev);
-                                return CheckboxListTile(
-                                  title: Text(cvik.nazev),
-                                  subtitle: cvik.pomucky != null
-                                      ? Text(
-                                    cvik.pomucky!,
-                                    style: const TextStyle(fontSize: 12),
-                                  )
-                                      : null,
-                                  value: isChecked,
-                                  activeColor: Colors.teal[700],
-                                  onChanged: (bool? val) {
-                                    setModalState(() {
-                                      if (val == true) {
-                                        currentAssigned.add(cvik.nazev);
-                                      } else {
-                                        currentAssigned.remove(cvik.nazev);
-                                      }
-                                    });
-                                  },
-                                );
-                              }).toList(),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Spodní tlačítko pro uložení do Firestore
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.teal[700],
-                          foregroundColor: Colors.white,
+            return SafeArea(
+              top: false,
+              child: SizedBox(
+                // Okno zabere 80 % výšky obrazovky, aby se seznam pohodlně posouval
+                height: MediaQuery.of(context).size.height * 0.8,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top: 20,
+                    left: 20,
+                    right: 20,
+                    bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cviky pro: $patientName',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
                         ),
-                        onPressed: () async {
-                          await FirebaseFirestore.instance
-                              .collection('assigned_exercises')
-                              .doc(patientId)
-                              .set({
-                            'patientId': patientId,
-                            'doctorId': currentUser?.uid,
-                            'exercises': currentAssigned,
-                            'frequency': frequency,
-                            'updatedAt': FieldValue.serverTimestamp(),
-                          });
-
-                          if (!mounted) return;
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Plán cvičení byl úspěšně uložen.'),
-                            ),
-                          );
-                        },
-                        child: const Text('ULOŽIT PLÁN CVIČENÍ'),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        'Vybráno cviků: ${currentAssigned.length}',
+                        style: TextStyle(
+                          color: Colors.teal[700],
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+              
+                      // Posouvatelný seznam kategorií a cviků
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: categoryList.length,
+                          itemBuilder: (context, index) {
+                            final category = categoryList[index];
+                            final exercisesInCategory = exercisesByCategory[category]!;
+              
+                            // Spočítáme, kolik cviků v této kategorii už je zaškrtnutých
+                            final selectedCount = exercisesInCategory
+                                .where((c) => currentAssigned.contains(c.name))
+                                .length;
+              
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ExpansionTile(
+                                initiallyExpanded: selectedCount > 0,
+                                title: Text(
+                                  category,
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                                subtitle: selectedCount > 0
+                                    ? Text(
+                                  'Vybráno: $selectedCount z ${exercisesInCategory.length}',
+                                  style: TextStyle(color: Colors.teal[700]),
+                                )
+                                    : null,
+                                children: exercisesInCategory.map((exercise) {
+                                  final isChecked = currentAssigned.contains(exercise.name);
+                                  return CheckboxListTile(
+                                    title: Text(exercise.name),
+                                    subtitle: exercise.equipment != null
+                                        ? Text(
+                                      exercise.equipment!,
+                                      style: const TextStyle(fontSize: 12),
+                                    )
+                                        : null,
+                                    value: isChecked,
+                                    activeColor: Colors.teal[700],
+                                    onChanged: (bool? val) {
+                                      setModalState(() {
+                                        if (val == true) {
+                                          currentAssigned.add(exercise.name);
+                                        } else {
+                                          currentAssigned.remove(exercise.name);
+                                        }
+                                      });
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              
+                      const SizedBox(height: 12),
+              
+                      // Spodní tlačítko pro uložení do Firestore
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal[700],
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () async {
+                            await FirebaseFirestore.instance
+                                .collection('assigned_exercises')
+                                .doc(patientId)
+                                .set({
+                              'patientId': patientId,
+                              'doctorId': currentUser?.uid,
+                              'exercises': currentAssigned,
+                              'frequency': frequency,
+                              'updatedAt': FieldValue.serverTimestamp(),
+                            });
+              
+                            if (!mounted) return;
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Plán cvičení byl úspěšně uložen.'),
+                              ),
+                            );
+                          },
+                          child: const Text('ULOŽIT PLÁN CVIČENÍ'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -316,7 +325,7 @@ class _DoctorHomeState extends State<DoctorHome> {
                   title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(email),
                   trailing: const Icon(Icons.edit_note, size: 28),
-                  onTap: () => _editPatientExercises(patientId, name),
+                  onTap: () => _configurePatientExercises(patientId, name),
                 ),
               );
             },

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:a_dysfagie/models/card_sablona.dart';
+import 'package:a_dysfagie/models/card_template.dart';
 
-class Informace extends StatelessWidget {
-  const Informace({super.key});
+class Information extends StatelessWidget {
+  const Information({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -17,21 +17,24 @@ class Informace extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(10),
         children: [
-          InfoKarta(
-              nadpis: 'Fyziologie polykání',
+          InfoCard(
+              title: 'Fyziologie polykání',
               htmlPath: 'assets/html/1_fyziologie_polykani.html'),
-          InfoKarta(
-              nadpis: 'Nervy a struktury polykání',
+          InfoCard(
+              title: 'Nervy a struktury polykání',
               htmlPath: 'assets/html/2_nervy_polykani.html'),
-          InfoKarta(
-              nadpis: 'Správné a nesprávné polykání',
+          InfoCard(
+              title: 'Správné a nesprávné polykání',
               htmlPath: 'assets/html/3_spravne_nespravne_polykani.html'),
-          InfoKarta(
-              nadpis: 'Režimová opatření',
+          InfoCard(
+              title: 'Režimová opatření',
               htmlPath: 'assets/html/4_rezimova_opatreni.html'),
-          InfoKarta(
-              nadpis: 'Zdroje',
-              htmlPath: 'assets/html/5_zdroje.html'),
+          InfoCard(
+              title: 'Posturální techniky',
+              htmlPath: 'assets/html/5_posturalni_techniky.html'),
+          InfoCard(
+              title: 'Zdroje',
+              htmlPath: 'assets/html/6_zdroje.html'),
         ],
       ),
     );

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:a_dysfagie/data/cviky_data.dart';
+import 'package:a_dysfagie/data/exercise_data.dart';
 
-class Seznamcviku extends StatefulWidget {
-  const Seznamcviku({super.key});
+class ExerciseList extends StatefulWidget {
+  const ExerciseList({super.key});
 
   @override
-  State<Seznamcviku> createState() => _SeznamcvikuState();
+  State<ExerciseList> createState() => _ExerciseListState();
 }
 
-class _SeznamcvikuState extends State<Seznamcviku> {
+class _ExerciseListState extends State<ExerciseList> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -21,21 +21,21 @@ class _SeznamcvikuState extends State<Seznamcviku> {
       ),
       body: ListView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 5,vertical: 5),
-        itemCount: vsechnyCviky.length,
+        itemCount: allExercises.length,
         itemBuilder: (context,index){
-          final cvik = vsechnyCviky[index];
+          final exercise = allExercises[index];
 
           return Card(
             margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: CheckboxListTile(
                 activeColor: Colors.teal[700],
-                title: Text(cvik.nazev,style: TextStyle(fontSize: 20,color: Colors.teal[900])),
-                value: cvik.isSelected,
+                title: Text(exercise.name,style: TextStyle(fontSize: 20,color: Colors.teal[900])),
+                value: exercise.isSelected,
                 onChanged: (bool? newValue) {
                   setState(() {
-                    cvik.isSelected = newValue ?? false;
+                    exercise.isSelected = newValue ?? false;
                   });
-                  ulozitVybraneCviky();
+                  saveChosenExercises();
                 },
             ),
           );
