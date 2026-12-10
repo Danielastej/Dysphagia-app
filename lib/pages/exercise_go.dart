@@ -11,7 +11,12 @@ import 'package:a_dysfagie/pages/statistics.dart'; // Případně uprav cestu/n�
 
 class ExerciseGo extends StatefulWidget {
   final List<Exercise> chosenExercises;
-  const ExerciseGo({super.key, required this.chosenExercises});
+  final Map<String, int> exerciseRepetitions;
+  const ExerciseGo({
+    super.key,
+    required this.chosenExercises,
+    this.exerciseRepetitions = const {},
+  });
 
   @override
   State<ExerciseGo> createState() => _ExerciseGoState();
@@ -784,6 +789,43 @@ class _ExerciseGoState extends State<ExerciseGo> {
                           ),
                         ),
                         const SizedBox(height: 15),
+
+                        // Informační štítek s počtem opakování od lékaře
+                        if (widget.exerciseRepetitions[
+                        currentExercise.name] !=
+                            null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.teal[50],
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: Colors.teal.shade700,
+                                  width: 1.5),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.repeat_rounded,
+                                  color: Colors.teal[800],
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Počet opakování: ${widget.exerciseRepetitions[currentExercise.name]}×',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.teal[900],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                        ],
 
                         // Karta s čistě očíslovaným postupem cvičení
                         Container(

@@ -14,6 +14,7 @@ class DoctorHome extends StatefulWidget {
 
 class _DoctorHomeState extends State<DoctorHome> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
+
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
@@ -81,27 +82,32 @@ class _DoctorHomeState extends State<DoctorHome> {
   }
 
   void _configurePatientExercises(String patientId, String patientName) async {
-    // Načteme stávající nastavené cviky pacienta z Firestore
+    // Načteme stávající nastavené cviky a opakování pacienta z Firestore
     final docSnap = await FirebaseFirestore.instance
         .collection('assigned_exercises')
         .doc(patientId)
         .get();
 
-    // Množina platných názvů cviků (odfiltruje dříve uložené posturální techniky)
     final validExerciseNames = allExercises.map((e) => e.name).toSet();
 
     List<String> currentAssigned = [];
-    String frequency = '3x týdně';
+    Map<String, int> currentRepetitions = {};
 
     if (docSnap.exists) {
-      final rawAssigned = List<String>.from(docSnap.get('exercises') ?? []);
+      final data = docSnap.data() ?? {};
+      final rawAssigned = List<String>.from(data['exercises'] ?? []);
       currentAssigned = rawAssigned
           .where((name) => validExerciseNames.contains(name))
           .toList();
-      frequency = docSnap.get('frequency') ?? '3x týdně';
+
+      final rawReps = Map<String, dynamic>.from(data['repetitions'] ?? {});
+      for (final name in currentAssigned) {
+        final value = rawReps[name];
+        currentRepetitions[name] = value is int ? value : 10;
+      }
     }
 
-    // Seskupíme všech 30 cviků ze souboru exercise_data.dart podle kategorie
+    // Seskupíme cviky ze souboru exercise_data.dart podle kategorie
     final Map<String, List<Exercise>> exercisesByCategory = {};
     for (var exercise in allExercises) {
       exercisesByCategory.putIfAbsent(exercise.category, () => []).add(exercise);
@@ -122,8 +128,7 @@ class _DoctorHomeState extends State<DoctorHome> {
             return SafeArea(
               top: false,
               child: SizedBox(
-                // Okno zabere 80 % výšky obrazovky, aby se seznam pohodlně posouval
-                height: MediaQuery.of(context).size.height * 0.8,
+                height: MediaQuery.of(context).size.height * 0.82,
                 child: Padding(
                   padding: EdgeInsets.only(
                     top: 20,
@@ -150,7 +155,7 @@ class _DoctorHomeState extends State<DoctorHome> {
                         ),
                       ),
                       const SizedBox(height: 12),
-              
+
                       // Posouvatelný seznam kategorií a cviků
                       Expanded(
                         child: ListView.builder(
@@ -158,12 +163,11 @@ class _DoctorHomeState extends State<DoctorHome> {
                           itemBuilder: (context, index) {
                             final category = categoryList[index];
                             final exercisesInCategory = exercisesByCategory[category]!;
-              
-                            // Spočítáme, kolik cviků v této kategorii už je zaškrtnutých
+
                             final selectedCount = exercisesInCategory
                                 .where((c) => currentAssigned.contains(c.name))
                                 .length;
-              
+
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ExpansionTile(
@@ -180,25 +184,112 @@ class _DoctorHomeState extends State<DoctorHome> {
                                     : null,
                                 children: exercisesInCategory.map((exercise) {
                                   final isChecked = currentAssigned.contains(exercise.name);
-                                  return CheckboxListTile(
-                                    title: Text(exercise.name),
-                                    subtitle: exercise.equipment != null
-                                        ? Text(
-                                      exercise.equipment!,
-                                      style: const TextStyle(fontSize: 12),
-                                    )
-                                        : null,
-                                    value: isChecked,
-                                    activeColor: Colors.teal[700],
-                                    onChanged: (bool? val) {
-                                      setModalState(() {
-                                        if (val == true) {
-                                          currentAssigned.add(exercise.name);
-                                        } else {
-                                          currentAssigned.remove(exercise.name);
-                                        }
-                                      });
-                                    },
+                                  final reps = currentRepetitions[exercise.name] ?? 10;
+
+                                  return Column(
+                                    children: [
+                                      CheckboxListTile(
+                                        title: Text(exercise.name),
+                                        subtitle: exercise.equipment != null
+                                            ? Text(
+                                          exercise.equipment!,
+                                          style: const TextStyle(fontSize: 12),
+                                        )
+                                            : null,
+                                        value: isChecked,
+                                        activeColor: Colors.teal[700],
+                                        onChanged: (bool? val) {
+                                          setModalState(() {
+                                            if (val == true) {
+                                              currentAssigned.add(exercise.name);
+                                              currentRepetitions.putIfAbsent(
+                                                  exercise.name, () => 10);
+                                            } else {
+                                              currentAssigned.remove(exercise.name);
+                                              currentRepetitions.remove(exercise.name);
+                                            }
+                                          });
+                                        },
+                                      ),
+
+                                      // Nastavení počtu opakování u zaškrtnutého cviku
+                                      if (isChecked)
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.teal[50],
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: Colors.teal.shade200,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  'Počet opakování:',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.teal[900],
+                                                  ),
+                                                ),
+                                                Row(
+                                                  children: [
+                                                    IconButton(
+                                                      onPressed: reps > 1
+                                                          ? () {
+                                                        setModalState(() {
+                                                          currentRepetitions[
+                                                          exercise.name] = reps - 1;
+                                                        });
+                                                      }
+                                                          : null,
+                                                      icon: const Icon(
+                                                          Icons.remove_circle_outline),
+                                                      color: Colors.teal[700],
+                                                      constraints: const BoxConstraints(),
+                                                      padding: const EdgeInsets.all(4),
+                                                    ),
+                                                    SizedBox(
+                                                      width: 44,
+                                                      child: Text(
+                                                        '$reps×',
+                                                        textAlign: TextAlign.center,
+                                                        style: TextStyle(
+                                                          fontSize: 16,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: Colors.teal[900],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    IconButton(
+                                                      onPressed: reps < 50
+                                                          ? () {
+                                                        setModalState(() {
+                                                          currentRepetitions[
+                                                          exercise.name] = reps + 1;
+                                                        });
+                                                      }
+                                                          : null,
+                                                      icon: const Icon(
+                                                          Icons.add_circle_outline),
+                                                      color: Colors.teal[700],
+                                                      constraints: const BoxConstraints(),
+                                                      padding: const EdgeInsets.all(4),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   );
                                 }).toList(),
                               ),
@@ -206,9 +297,9 @@ class _DoctorHomeState extends State<DoctorHome> {
                           },
                         ),
                       ),
-              
+
                       const SizedBox(height: 12),
-              
+
                       // Spodní tlačítko pro uložení do Firestore
                       SizedBox(
                         width: double.infinity,
@@ -226,10 +317,10 @@ class _DoctorHomeState extends State<DoctorHome> {
                               'patientId': patientId,
                               'doctorId': currentUser?.uid,
                               'exercises': currentAssigned,
-                              'frequency': frequency,
+                              'repetitions': currentRepetitions,
                               'updatedAt': FieldValue.serverTimestamp(),
                             });
-              
+
                             if (!mounted) return;
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context).showSnackBar(

@@ -157,6 +157,7 @@ class _HomeState extends State<Home> {
       },
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -191,6 +192,7 @@ class _HomeState extends State<Home> {
               child: InkWell(
                 onTap: () async {
                   List<Exercise> exercisesToPractice = [];
+                  Map<String, int> exerciseRepetitions = {};
 
                   if (widget.isDemoMode) {
                     // V Ukázkovém/Demo režimu lékaře jsou přístupné všechny cviky
@@ -206,12 +208,22 @@ class _HomeState extends State<Home> {
                           .get();
 
                       if (docSnap.exists) {
-                        List<dynamic> assignedNames = docSnap.get('exercises') ?? [];
+                        final data = docSnap.data() ?? {};
+                        List<dynamic> assignedNames = data['exercises'] ?? [];
+                        final rawReps = Map<String, dynamic>.from(data['repetitions'] ?? {});
 
                         // 3. Vybereme pouze ty cviky z aplikace, které má pacient přiřazené od lékaře
                         exercisesToPractice = allExercises
                             .where((exercise) => assignedNames.contains(exercise.name))
                             .toList();
+
+                        // 4. Načteme počet opakování pro jednotlivé přiřazené cviky
+                        for (final exercise in exercisesToPractice) {
+                          final value = rawReps[exercise.name];
+                          if (value is int) {
+                            exerciseRepetitions[exercise.name] = value;
+                          }
+                        }
                       }
                     }
                   }
@@ -224,12 +236,14 @@ class _HomeState extends State<Home> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => ExerciseGo(chosenExercises: exercisesToPractice),
+                        builder: (context) => ExerciseGo(
+                          chosenExercises: exercisesToPractice,
+                          exerciseRepetitions: exerciseRepetitions,
+                        ),
                       ),
                     );
                   }
                 },
-
                 customBorder: const CircleBorder(),
                 child: Container(
                   width: 200,
@@ -263,60 +277,60 @@ class _HomeState extends State<Home> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
-                      onPressed: (){
+                      onPressed: () {
                         Navigator.pushNamed(context, '/information');
                       },
-                      icon: Icon(
-                          Icons.lightbulb_outline_rounded
+                      icon: const Icon(
+                        Icons.lightbulb_outline_rounded,
                       ),
                       iconSize: 70,
                       color: Colors.white,
                       style: IconButton.styleFrom(
-                        shape: CircleBorder(
-                          side: BorderSide(color: Colors.white,width: 3),
+                        shape: const CircleBorder(
+                          side: BorderSide(color: Colors.white, width: 3),
                         ),
                       ),
                     ),
                     IconButton(
-                      onPressed: (){
+                      onPressed: () {
                         Navigator.pushNamed(context, '/statistics');
                       },
-                      icon: Icon(
-                          Icons.bar_chart
+                      icon: const Icon(
+                        Icons.bar_chart,
                       ),
                       iconSize: 70,
                       color: Colors.white,
                       style: IconButton.styleFrom(
-                        shape: CircleBorder(
-                          side: BorderSide(color: Colors.white,width: 3),
+                        shape: const CircleBorder(
+                          side: BorderSide(color: Colors.white, width: 3),
                         ),
                       ),
                     ),
                     IconButton(
-                      onPressed: (){},
-                      icon: Icon(
-                          Icons.email_outlined
+                      onPressed: () {},
+                      icon: const Icon(
+                        Icons.email_outlined,
                       ),
                       iconSize: 70,
                       color: Colors.white,
                       style: IconButton.styleFrom(
-                        shape: CircleBorder(
-                          side: BorderSide(color: Colors.white,width: 3),
+                        shape: const CircleBorder(
+                          side: BorderSide(color: Colors.white, width: 3),
                         ),
                       ),
                     ),
                     IconButton(
-                      onPressed: (){
+                      onPressed: () {
                         Navigator.pushNamed(context, '/settings');
                       },
-                      icon: Icon(
-                          Icons.settings
+                      icon: const Icon(
+                        Icons.settings,
                       ),
                       iconSize: 70,
                       color: Colors.white,
                       style: IconButton.styleFrom(
-                        shape: CircleBorder(
-                          side: BorderSide(color: Colors.white,width: 3),
+                        shape: const CircleBorder(
+                          side: BorderSide(color: Colors.white, width: 3),
                         ),
                       ),
                     ),
@@ -330,4 +344,3 @@ class _HomeState extends State<Home> {
     );
   }
 }
-
