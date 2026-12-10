@@ -128,7 +128,7 @@ class _DoctorHomeState extends State<DoctorHome> {
             return SafeArea(
               top: false,
               child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.82,
+                height: MediaQuery.of(context).size.height * 0.85,
                 child: Padding(
                   padding: EdgeInsets.only(
                     top: 20,

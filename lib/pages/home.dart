@@ -197,6 +197,9 @@ class _HomeState extends State<Home> {
                   if (widget.isDemoMode) {
                     // V Ukázkovém/Demo režimu lékaře jsou přístupné všechny cviky
                     exercisesToPractice = allExercises;
+                    exerciseRepetitions = {
+                      for (final exercise in allExercises) exercise.name: 10,
+                    };
                   } else {
                     // 1. Zjistíme ID přihlášeného pacienta
                     final user = FirebaseAuth.instance.currentUser;
