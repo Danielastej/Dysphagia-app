@@ -18,6 +18,145 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  /// Velký informační blok uprostřed obrazovky, pokud lékař ještě nevybral cviky
+  Future<void> _showNoExercisesDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext dialogContext) {
+        return Dialog(
+          backgroundColor: const Color(0xFFE0F2F1), // Stejné jemné pozadí jako v exercise_go
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Colors.teal.shade700, width: 2.5),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Zavírací křížek v pravém horním rohu
+                Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    icon: Icon(
+                      Icons.close,
+                      color: Colors.teal[900],
+                      size: 30,
+                    ),
+                    tooltip: 'Zavřít',
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop();
+                    },
+                  ),
+                ),
+
+                // Informační ikona
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.amber[700],
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.assignment_late_outlined,
+                    size: 54,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                Text(
+                  'Zatím nemáte vybrané cviky',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.teal[900],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                const Text(
+                  'Váš ošetřující lékař nebo logoped vám zatím nenastavil individuální cvičební plán. '
+                      'Mezitím si můžete přečíst informace o dysfagii a zásadách bezpečného polykání.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 22,
+                    height: 1.4,
+                    color: Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Hlavní tlačítko pro přechod na edukační stránku
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop(); // Nejprve zavře dialog
+                      Navigator.pushNamed(context, '/information');
+                    },
+                    icon: const Icon(Icons.menu_book_rounded, size: 26),
+                    label: const Text(
+                      'Přečíst si informace',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal[700],
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Vedlejší tlačítko pro zavření okna
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.teal[900],
+                      side: BorderSide(color: Colors.teal.shade700, width: 2),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Zavřít',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -80,12 +219,7 @@ class _HomeState extends State<Home> {
                   if (!mounted) return;
 
                   if (exercisesToPractice.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Nemáte od lékaře přiřazené žádné cviky.'),
-                        backgroundColor: Colors.grey[800],
-                      ),
-                    );
+                    await _showNoExercisesDialog(context);
                   } else {
                     Navigator.push(
                       context,
@@ -95,6 +229,7 @@ class _HomeState extends State<Home> {
                     );
                   }
                 },
+
                 customBorder: const CircleBorder(),
                 child: Container(
                   width: 200,
