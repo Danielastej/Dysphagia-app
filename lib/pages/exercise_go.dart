@@ -21,6 +21,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
   int currentIndex = 0;
   VideoPlayerController? _videoController;
   bool _hasVideoError = false;
+  final ScrollController _scrollController = ScrollController();
 
   late final DateTime _sessionStartTime;
   final Map<int, ExerciseTelemetry> _telemetryByIndex = {};
@@ -51,6 +52,9 @@ class _ExerciseGoState extends State<ExerciseGo> {
   }
 
   Future<void> _initializeVideo() async {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
     final currentExercise = widget.chosenExercises[currentIndex];
 
     final oldController = _videoController;
@@ -445,6 +449,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
   void dispose() {
     _videoController?.removeListener(_videoListener);
     _videoController?.dispose();
+    _scrollController.dispose();
     _hideTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -523,13 +528,13 @@ class _ExerciseGoState extends State<ExerciseGo> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.arrow_back,
-                                        color: Colors.white, size: 22),
+                                        color: Colors.white, size: 24),
                                     SizedBox(width: 6),
                                     Text(
                                       'Zpět',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 16,
+                                        fontSize: 18,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -724,6 +729,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
               children: [
                 Expanded(
                   child: SingleChildScrollView(
+                    controller: _scrollController,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
