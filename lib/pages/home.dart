@@ -25,8 +25,8 @@ class _HomeState extends State<Home> {
       appBar: AppBar(
         backgroundColor: Colors.teal[700],
         title: Text(
-          widget.isDemoMode ? 'Aplikace (Ukázkový režim)' : 'Aplikace',
-          style: const TextStyle(color: Colors.white, fontSize: 28),
+          widget.isDemoMode ? 'Aplikace Dysfagie(Ukázkový režim)' : 'Aplikace Dysfagie',
+          style: const TextStyle(color: Colors.white, fontSize: 30),
         ),
         centerTitle: true,
       ),
@@ -47,24 +47,6 @@ class _HomeState extends State<Home> {
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton(
-                  onPressed: () {
-                  },
-                  style: ElevatedButton.styleFrom(
-                    shape: CircleBorder(),
-                    padding: EdgeInsets.all(10),
-                    backgroundColor: Colors.teal[700],
-                  ),
-                  child: Icon(Icons.question_mark_rounded,size: 40,color: Colors.white,),
-                ),
-              ],
-            ),
-          ),
           Expanded(
             child: Center(
               child: InkWell(

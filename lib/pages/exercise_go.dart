@@ -547,7 +547,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
           backgroundColor: Colors.teal[700],
           title: Text(
             'Cvik ${currentIndex + 1} z ${widget.chosenExercises.length}',
-            style: const TextStyle(color: Colors.white, fontSize: 28),
+            style: const TextStyle(color: Colors.white, fontSize: 30),
           ),
           centerTitle: true,
         ),
@@ -574,7 +574,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
                         Text(
                           currentExercise.category.toUpperCase(),
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 1.1,
                             color: Colors.teal[800],
@@ -587,7 +587,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
                         Text(
                           currentExercise.name,
                           style: TextStyle(
-                            fontSize: 26,
+                            fontSize: 28,
                             fontWeight: FontWeight.bold,
                             color: Colors.teal[900],
                           ),
@@ -635,7 +635,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
                               Text(
                                 'Postup cvičení:',
                                 style: TextStyle(
-                                  fontSize: 20,
+                                  fontSize: 24,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.teal[900],
                                 ),
@@ -678,23 +678,12 @@ class _ExerciseGoState extends State<ExerciseGo> {
                                             crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                             children: [
-                                              SizedBox(
-                                                width: 28,
-                                                height: 28,
-                                                child: Checkbox(
-                                                  value: isChecked,
-                                                  activeColor:
-                                                  Colors.teal[700],
-                                                  onChanged: (_) =>
-                                                      _toggleStep(stepIndex),
-                                                ),
-                                              ),
                                               const SizedBox(width: 8),
                                               Expanded(
                                                 child: Text(
                                                   '${stepIndex + 1}. $stepText',
                                                   style: TextStyle(
-                                                    fontSize: 20,
+                                                    fontSize: 22,
                                                     height: 1.4,
                                                     color: isChecked
                                                         ? Colors.teal[900]
@@ -743,7 +732,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
                                   child: Text(
                                     currentExercise.equipment!,
                                     style: TextStyle(
-                                      fontSize: 18,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w500,
                                       color: Colors.amber[900],
                                     ),
@@ -773,7 +762,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
                         ? 'Dokončit cvičení'
                         : 'Další cvik',
                     style: const TextStyle(
-                        fontSize: 20, color: Colors.white),
+                        fontSize: 24, color: Colors.white),
                   ),
                 ),
               ],

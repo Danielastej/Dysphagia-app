@@ -29,7 +29,7 @@ class _HtmlPageState extends State<HtmlPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title, style: TextStyle(color: Colors.white)),
+        title: Text(widget.title, style: TextStyle(color: Colors.white,fontSize: 28)),
         backgroundColor: Colors.teal[700],
       ),
       body: WebViewWidget(controller: _controller),

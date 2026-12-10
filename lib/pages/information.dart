@@ -10,7 +10,7 @@ class Information extends StatelessWidget {
       backgroundColor: Colors.teal[100],
       appBar: AppBar(
         backgroundColor: Colors.teal[700],
-        title: Text('Informace o Dysfagii', style: TextStyle(color: Colors.white, fontSize: 28),
+        title: Text('Informace o Dysfagii', style: TextStyle(color: Colors.white, fontSize: 30),
         ),
         centerTitle: true,
       ),

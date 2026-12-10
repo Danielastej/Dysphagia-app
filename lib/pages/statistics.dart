@@ -62,7 +62,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
       backgroundColor: Colors.teal[100],
       appBar: AppBar(
         backgroundColor: Colors.teal[700],
-        title: const Text('Statistiky cvičení', style: TextStyle(color: Colors.white, fontSize: 26)),
+        title: const Text('Statistiky cvičení', style: TextStyle(color: Colors.white, fontSize: 30)),
         centerTitle: true,
       ),
       body: isLoading
@@ -74,10 +74,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
             Card(
               child: ListTile(
                 leading: Icon(Icons.today, color: Colors.teal[700], size: 36),
-                title: const Text('Dnešní čas cvičení'),
+                title: const Text('Dnešní čas cvičení', style: TextStyle(fontSize: 18)),
                 subtitle: Text(
                   _formatTime(todaySeconds),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -85,10 +85,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
             Card(
               child: ListTile(
                 leading: Icon(Icons.calendar_view_week, color: Colors.teal[700], size: 36),
-                title: const Text('Aktivita za posledních 7 dní'),
+                title: const Text('Aktivita za posledních 7 dní', style: TextStyle(fontSize: 18)),
                 subtitle: Text(
                   '$activeDays z 7 dní cvičeno',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -96,10 +96,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
             Card(
               child: ListTile(
                 leading: Icon(Icons.timer, color: Colors.teal[700], size: 36),
-                title: const Text('Celkový čas za týden'),
+                title: const Text('Celkový čas za týden', style: TextStyle(fontSize: 18)),
                 subtitle: Text(
                   _formatTime(weekSeconds),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -110,7 +110,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
               child: ListTile(
                 leading: Icon(Icons.check_circle_outline, color: Colors.teal[700], size: 36),
                 title: const Text('Denní adherence', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                subtitle: const Text('Plnění dnešního cvičebního plánu'),
+                subtitle: const Text('Plnění dnešního cvičebního plánu', style: TextStyle(fontSize: 15)),
                 trailing: Text(
                   '${dailyAdherence.toStringAsFixed(1)} %',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.teal[800]),

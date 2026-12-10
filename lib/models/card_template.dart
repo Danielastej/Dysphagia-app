@@ -23,7 +23,7 @@ class InfoCard extends StatelessWidget {
           title,
           style: TextStyle(
               color: Colors.teal[700],
-              fontSize: 22),
+              fontSize: 26),
         ),
         onTap: (){
           Navigator.push(context,
