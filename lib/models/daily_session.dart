@@ -1,6 +1,4 @@
 import 'package:a_dysfagie/models/exercise_telemetry.dart';
-import 'package:a_dysfagie/models/rehab_session.dart';
-
 
 class DailySession {
   final String sessionId;
@@ -12,7 +10,8 @@ class DailySession {
   final int completedExercisesCount;
   final int validExercisesCount;
   final int totalTargetDurationSec;
-  final int totalActualWatchtimeSec;
+  final int totalActualWatchtimeSec; // Aktivní započtený čas cvičení na obrazovce (s)
+  final int totalVideoWatchtimeSec;  // Čistý čas přehrávání videí (s)
   final double overallAdherencePercent;
   final bool isSyncedToFirebase;
   final List<ExerciseTelemetry> exercises;
@@ -28,6 +27,7 @@ class DailySession {
     required this.validExercisesCount,
     required this.totalTargetDurationSec,
     required this.totalActualWatchtimeSec,
+    this.totalVideoWatchtimeSec = 0,
     required this.overallAdherencePercent,
     this.isSyncedToFirebase = false,
     required this.exercises,
@@ -48,21 +48,26 @@ class DailySession {
     final sessionId = 'session_${now.millisecondsSinceEpoch}';
 
     int totalTarget = 0;
-    int totalWatch = 0;
+    int totalCreditedScreenTime = 0;
+    int totalRawVideoTime = 0;
     int validCount = 0;
+    double sumAdherenceRatios = 0.0;
 
     for (final ex in exercises) {
       totalTarget += ex.targetDurationSec;
-      totalWatch += ex.creditedWatchtimeSec;
+      totalCreditedScreenTime += ex.creditedScreenTimeSec;
+      totalRawVideoTime += ex.actualWatchtimeSec;
+      sumAdherenceRatios += ex.adherenceRatio;
+
       if (ex.status == AdherenceStatus.validCompleted) {
         validCount++;
       }
     }
 
-    // Výpočet adherence: 60 % váha dokončení počtu cviků, 40 % váha reálného času
-    double countRatio = totalPrescribed > 0 ? (validCount / totalPrescribed) : 0.0;
-    double timeRatio = totalTarget > 0 ? (totalWatch / totalTarget) : 0.0;
-    double adherence = ((0.6 * countRatio) + (0.4 * timeRatio)) * 100.0;
+    // Celková adherence relace = průměr adherencí všech předepsaných cviků (v %)
+    final double adherence = totalPrescribed > 0
+        ? (sumAdherenceRatios / totalPrescribed) * 100.0
+        : 0.0;
 
     return DailySession(
       sessionId: sessionId,
@@ -74,7 +79,8 @@ class DailySession {
       completedExercisesCount: exercises.length,
       validExercisesCount: validCount,
       totalTargetDurationSec: totalTarget,
-      totalActualWatchtimeSec: totalWatch,
+      totalActualWatchtimeSec: totalCreditedScreenTime,
+      totalVideoWatchtimeSec: totalRawVideoTime,
       overallAdherencePercent: adherence.clamp(0.0, 100.0),
       isSyncedToFirebase: false,
       exercises: exercises,
@@ -92,6 +98,7 @@ class DailySession {
     'validExercisesCount': validExercisesCount,
     'totalTargetDurationSec': totalTargetDurationSec,
     'totalActualWatchtimeSec': totalActualWatchtimeSec,
+    'totalVideoWatchtimeSec': totalVideoWatchtimeSec,
     'overallAdherencePercent': double.parse(overallAdherencePercent.toStringAsFixed(1)),
     'isSyncedToFirebase': isSyncedToFirebase,
     'exercises': exercises.map((e) => e.toJson()).toList(),
@@ -109,9 +116,10 @@ class DailySession {
       validExercisesCount: json['validExercisesCount'] as int,
       totalTargetDurationSec: json['totalTargetDurationSec'] as int,
       totalActualWatchtimeSec: json['totalActualWatchtimeSec'] as int,
+      totalVideoWatchtimeSec: json['totalVideoWatchtimeSec'] as int? ?? 0,
       overallAdherencePercent: (json['overallAdherencePercent'] as num).toDouble(),
       isSyncedToFirebase: json['isSyncedToFirebase'] as bool? ?? false,
-      exercises: [], // V případě potřeby lze doparsovat z json['exercises']
+      exercises: [],
     );
   }
 }

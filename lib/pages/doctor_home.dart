@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:a_dysfagie/models/exercise.dart';
 import 'package:a_dysfagie/data/exercise_data.dart';
 import 'package:a_dysfagie/pages/home.dart';
+import 'package:a_dysfagie/pages/statistics.dart';
 
 class DoctorHome extends StatefulWidget {
   const DoctorHome({super.key});
@@ -162,7 +163,8 @@ class _DoctorHomeState extends State<DoctorHome> {
                           itemCount: categoryList.length,
                           itemBuilder: (context, index) {
                             final category = categoryList[index];
-                            final exercisesInCategory = exercisesByCategory[category]!;
+                            final exercisesInCategory =
+                            exercisesByCategory[category]!;
 
                             final selectedCount = exercisesInCategory
                                 .where((c) => currentAssigned.contains(c.name))
@@ -174,17 +176,21 @@ class _DoctorHomeState extends State<DoctorHome> {
                                 initiallyExpanded: selectedCount > 0,
                                 title: Text(
                                   category,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
                                 ),
                                 subtitle: selectedCount > 0
                                     ? Text(
                                   'Vybráno: $selectedCount z ${exercisesInCategory.length}',
-                                  style: TextStyle(color: Colors.teal[700]),
+                                  style:
+                                  TextStyle(color: Colors.teal[700]),
                                 )
                                     : null,
                                 children: exercisesInCategory.map((exercise) {
-                                  final isChecked = currentAssigned.contains(exercise.name);
-                                  final reps = currentRepetitions[exercise.name] ?? 10;
+                                  final isChecked =
+                                  currentAssigned.contains(exercise.name);
+                                  final reps =
+                                      currentRepetitions[exercise.name] ?? 10;
 
                                   return Column(
                                     children: [
@@ -193,7 +199,8 @@ class _DoctorHomeState extends State<DoctorHome> {
                                         subtitle: exercise.equipment != null
                                             ? Text(
                                           exercise.equipment!,
-                                          style: const TextStyle(fontSize: 12),
+                                          style: const TextStyle(
+                                              fontSize: 12),
                                         )
                                             : null,
                                         value: isChecked,
@@ -201,12 +208,15 @@ class _DoctorHomeState extends State<DoctorHome> {
                                         onChanged: (bool? val) {
                                           setModalState(() {
                                             if (val == true) {
-                                              currentAssigned.add(exercise.name);
+                                              currentAssigned
+                                                  .add(exercise.name);
                                               currentRepetitions.putIfAbsent(
                                                   exercise.name, () => 10);
                                             } else {
-                                              currentAssigned.remove(exercise.name);
-                                              currentRepetitions.remove(exercise.name);
+                                              currentAssigned
+                                                  .remove(exercise.name);
+                                              currentRepetitions
+                                                  .remove(exercise.name);
                                             }
                                           });
                                         },
@@ -215,7 +225,8 @@ class _DoctorHomeState extends State<DoctorHome> {
                                       // Nastavení počtu opakování u zaškrtnutého cviku
                                       if (isChecked)
                                         Padding(
-                                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                          padding: const EdgeInsets.fromLTRB(
+                                              16, 0, 16, 12),
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 12,
@@ -223,14 +234,16 @@ class _DoctorHomeState extends State<DoctorHome> {
                                             ),
                                             decoration: BoxDecoration(
                                               color: Colors.teal[50],
-                                              borderRadius: BorderRadius.circular(10),
+                                              borderRadius:
+                                              BorderRadius.circular(10),
                                               border: Border.all(
                                                 color: Colors.teal.shade200,
                                               ),
                                             ),
                                             child: Row(
                                               mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
+                                              MainAxisAlignment
+                                                  .spaceBetween,
                                               children: [
                                                 Text(
                                                   'Počet opakování:',
@@ -246,25 +259,33 @@ class _DoctorHomeState extends State<DoctorHome> {
                                                           ? () {
                                                         setModalState(() {
                                                           currentRepetitions[
-                                                          exercise.name] = reps - 1;
+                                                          exercise
+                                                              .name] =
+                                                              reps - 1;
                                                         });
                                                       }
                                                           : null,
-                                                      icon: const Icon(
-                                                          Icons.remove_circle_outline),
+                                                      icon: const Icon(Icons
+                                                          .remove_circle_outline),
                                                       color: Colors.teal[700],
-                                                      constraints: const BoxConstraints(),
-                                                      padding: const EdgeInsets.all(4),
+                                                      constraints:
+                                                      const BoxConstraints(),
+                                                      padding:
+                                                      const EdgeInsets.all(
+                                                          4),
                                                     ),
                                                     SizedBox(
                                                       width: 44,
                                                       child: Text(
                                                         '$reps×',
-                                                        textAlign: TextAlign.center,
+                                                        textAlign:
+                                                        TextAlign.center,
                                                         style: TextStyle(
                                                           fontSize: 16,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: Colors.teal[900],
+                                                          fontWeight:
+                                                          FontWeight.bold,
+                                                          color:
+                                                          Colors.teal[900],
                                                         ),
                                                       ),
                                                     ),
@@ -273,15 +294,20 @@ class _DoctorHomeState extends State<DoctorHome> {
                                                           ? () {
                                                         setModalState(() {
                                                           currentRepetitions[
-                                                          exercise.name] = reps + 1;
+                                                          exercise
+                                                              .name] =
+                                                              reps + 1;
                                                         });
                                                       }
                                                           : null,
-                                                      icon: const Icon(
-                                                          Icons.add_circle_outline),
+                                                      icon: const Icon(Icons
+                                                          .add_circle_outline),
                                                       color: Colors.teal[700],
-                                                      constraints: const BoxConstraints(),
-                                                      padding: const EdgeInsets.all(4),
+                                                      constraints:
+                                                      const BoxConstraints(),
+                                                      padding:
+                                                      const EdgeInsets.all(
+                                                          4),
                                                     ),
                                                   ],
                                                 ),
@@ -325,7 +351,8 @@ class _DoctorHomeState extends State<DoctorHome> {
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Plán cvičení byl úspěšně uložen.'),
+                                content:
+                                Text('Plán cvičení byl úspěšně uložen.'),
                               ),
                             );
                           },
@@ -413,10 +440,52 @@ class _DoctorHomeState extends State<DoctorHome> {
                   leading: const CircleAvatar(
                     child: Icon(Icons.person),
                   ),
-                  title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Text(email),
-                  trailing: const Icon(Icons.edit_note, size: 28),
-                  onTap: () => _configurePatientExercises(patientId, name),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          Icons.bar_chart_rounded,
+                          size: 28,
+                          color: Colors.teal[700],
+                        ),
+                        tooltip: 'Statistiky pacienta',
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => StatisticsPage(
+                                patientId: patientId,
+                                patientName: name,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_note, size: 28),
+                        tooltip: 'Nastavit cviky',
+                        onPressed: () =>
+                            _configurePatientExercises(patientId, name),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => StatisticsPage(
+                          patientId: patientId,
+                          patientName: name,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               );
             },

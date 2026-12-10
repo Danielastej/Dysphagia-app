@@ -7,7 +7,7 @@ import 'package:a_dysfagie/models/exercise.dart';
 import 'package:a_dysfagie/models/exercise_telemetry.dart';
 import 'package:a_dysfagie/models/daily_session.dart';
 import 'package:a_dysfagie/data/stats_service.dart';
-import 'package:a_dysfagie/pages/statistics.dart'; // Případně uprav cestu/název třídy podle tvého projektu
+import 'package:a_dysfagie/pages/statistics.dart';
 
 class ExerciseGo extends StatefulWidget {
   final List<Exercise> chosenExercises;
@@ -22,7 +22,7 @@ class ExerciseGo extends StatefulWidget {
   State<ExerciseGo> createState() => _ExerciseGoState();
 }
 
-class _ExerciseGoState extends State<ExerciseGo> {
+class _ExerciseGoState extends State<ExerciseGo> with WidgetsBindingObserver {
   int currentIndex = 0;
   VideoPlayerController? _videoController;
   bool _hasVideoError = false;
@@ -33,14 +33,21 @@ class _ExerciseGoState extends State<ExerciseGo> {
 
   // --- TELEMETRICKÉ PROMĚNNÉ ---
   final Stopwatch _watchStopwatch = Stopwatch();   // Měří čas, kdy video reálně hraje
-  final Stopwatch _screenStopwatch = Stopwatch();  // Měří celkový pobyt na obrazovce
+  final Stopwatch _screenStopwatch = Stopwatch();  // Měří aktivní pobyt na obrazovce
+  int _playCount = 0;
+  int _replayCount = 0;
   int _seekForwardCount = 0;
   int _seekBackwardCount = 0;
-  int _replayCount = 0;
-  int _seekForwardTotalSec = 0;   // Celkem přeskočeno dopředu v sekundách
-  int _seekBackwardTotalSec = 0;  // Celkem vráceno zpět v sekundách
-  Duration _dragStartPosition = Duration.zero;     // Pro detekci směru posunu
+  int _seekForwardTotalSec = 0;
+  int _seekBackwardTotalSec = 0;
+  Duration _dragStartPosition = Duration.zero;
   final List<SeekEvent> _seekEvents = [];
+
+  // Sledování neaktivity (300 s bez dotyku a bez přehrávání videa)
+  static const Duration _inactivityLimit = Duration(seconds: 300);
+  Timer? _inactivityTimer;
+  bool _isIdleDetected = false;
+  bool _isPausedByIdle = false;
   // -----------------------------
 
   bool _showControls = true;
@@ -51,9 +58,62 @@ class _ExerciseGoState extends State<ExerciseGo> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sessionStartTime = DateTime.now();
     _screenStopwatch.start();
+    _resetInactivityTimer();
     _initializeVideo();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      // Uživatel zamkl obrazovku nebo odešel z aplikace -> zastavíme měření
+      _watchStopwatch.stop();
+      _screenStopwatch.stop();
+      _inactivityTimer?.cancel();
+    } else if (state == AppLifecycleState.resumed) {
+      // Návrat do aplikace -> obnovíme měření
+      if (!_isPausedByIdle) {
+        _screenStopwatch.start();
+        if (_videoController?.value.isPlaying ?? false) {
+          _watchStopwatch.start();
+        }
+        _resetInactivityTimer();
+      }
+    }
+  }
+
+  /// Resetuje 300s časovač neaktivity při jakékoli interakci uživatele
+  void _registerUserActivity() {
+    if (_isPausedByIdle) {
+      _isPausedByIdle = false;
+      if (!_screenStopwatch.isRunning) {
+        _screenStopwatch.start();
+      }
+    }
+    _resetInactivityTimer();
+  }
+
+  void _resetInactivityTimer() {
+    _inactivityTimer?.cancel();
+
+    // Pokud video právě hraje, uživatel sleduje ukázku -> nepočítáme neaktivitu
+    if (_videoController?.value.isPlaying ?? false) {
+      return;
+    }
+
+    _inactivityTimer = Timer(_inactivityLimit, () {
+      if (!mounted) return;
+      if (_videoController?.value.isPlaying ?? false) return;
+
+      _isIdleDetected = true;
+      _isPausedByIdle = true;
+      _screenStopwatch.stop();
+      debugPrint('Detekována neaktivita (300 s bez interakce) u cviku index $currentIndex');
+    });
   }
 
   Future<void> _initializeVideo() async {
@@ -75,12 +135,16 @@ class _ExerciseGoState extends State<ExerciseGo> {
     _watchStopwatch.reset();
     _screenStopwatch.reset();
     _screenStopwatch.start();
+    _playCount = 0;
+    _replayCount = 0;
     _seekForwardCount = 0;
     _seekBackwardCount = 0;
     _seekForwardTotalSec = 0;
     _seekBackwardTotalSec = 0;
-    _replayCount = 0;
     _seekEvents.clear();
+    _isIdleDetected = false;
+    _isPausedByIdle = false;
+    _resetInactivityTimer();
 
     _showControls = true;
     _hideTimer?.cancel();
@@ -126,8 +190,10 @@ class _ExerciseGoState extends State<ExerciseGo> {
     // Sledování watchtime: stopky běží pouze při aktivním přehrávání
     if (_videoController!.value.isPlaying && !_watchStopwatch.isRunning) {
       _watchStopwatch.start();
+      _inactivityTimer?.cancel(); // Během přehrávání neběží idle timer
     } else if (!_videoController!.value.isPlaying && _watchStopwatch.isRunning) {
       _watchStopwatch.stop();
+      _resetInactivityTimer(); // Po zastavení/skončení videa spustíme odpočet neaktivity
     }
 
     final isFinished =
@@ -146,7 +212,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
 
   void _startHideTimer() {
     _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(milliseconds: 2500), () {
+    _hideTimer = Timer(const Duration(milliseconds: 1000), () {
       if (mounted && !_isDragging) {
         final isFinished = _videoController != null &&
             _videoController!.value.position >= _videoController!.value.duration;
@@ -172,12 +238,17 @@ class _ExerciseGoState extends State<ExerciseGo> {
     if (_videoController == null) return;
 
     if (_videoController!.value.position >= _videoController!.value.duration) {
+      _playCount++;
       _replayCount++;
       await _videoController!.seekTo(Duration.zero);
       await _videoController!.play();
     } else if (_videoController!.value.isPlaying) {
       await _videoController!.pause();
     } else {
+      // Započítáme spuštění videa (při startu od začátku nebo prvním spuštění)
+      if (_playCount == 0 || _videoController!.value.position == Duration.zero) {
+        _playCount++;
+      }
       await _videoController!.play();
     }
     _startHideTimer();
@@ -190,7 +261,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
     });
 
     if (_isFullScreen) {
-      // Celá obrazovka zůstává na výšku (portrait), jen se skryjí systémové lišty
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -202,23 +272,28 @@ class _ExerciseGoState extends State<ExerciseGo> {
   void _saveCurrentExerciseTelemetry() {
     if (_watchStopwatch.isRunning) _watchStopwatch.stop();
     if (_screenStopwatch.isRunning) _screenStopwatch.stop();
+    _inactivityTimer?.cancel();
 
-    final targetSec = _videoController?.value.duration.inSeconds ?? 0;
+    final rawVideoSec = _videoController?.value.duration.inSeconds ?? 0;
     final currentExercise = widget.chosenExercises[currentIndex];
     final existing = _telemetryByIndex[currentIndex];
+    final reps = widget.exerciseRepetitions[currentExercise.name] ?? 1;
 
     final telemetry = ExerciseTelemetry(
       exerciseName: currentExercise.name,
-      targetDurationSec:
-      targetSec > 0 ? targetSec : (existing?.targetDurationSec ?? 30),
+      videoDurationSec:
+      rawVideoSec > 0 ? rawVideoSec : (existing?.videoDurationSec ?? 15),
+      prescribedRepetitions: reps,
       actualWatchtimeSec:
       (existing?.actualWatchtimeSec ?? 0) + _watchStopwatch.elapsed.inSeconds,
       screenTimeSec:
       (existing?.screenTimeSec ?? 0) + _screenStopwatch.elapsed.inSeconds,
+      playCount: (existing?.playCount ?? 0) + _playCount,
+      replayCount: (existing?.replayCount ?? 0) + _replayCount,
+      isIdleDetected: (existing?.isIdleDetected ?? false) || _isIdleDetected,
       seekForwardCount: (existing?.seekForwardCount ?? 0) + _seekForwardCount,
       seekBackwardCount:
       (existing?.seekBackwardCount ?? 0) + _seekBackwardCount,
-      replayCount: (existing?.replayCount ?? 0) + _replayCount,
       seekForwardTotalSec:
       (existing?.seekForwardTotalSec ?? 0) + _seekForwardTotalSec,
       seekBackwardTotalSec:
@@ -232,9 +307,10 @@ class _ExerciseGoState extends State<ExerciseGo> {
     _telemetryByIndex[currentIndex] = telemetry;
 
     debugPrint("=== TELEMETRIE PRO CVIK: ${telemetry.exerciseName} ===");
-    debugPrint("Reálný Watchtime: ${telemetry.actualWatchtimeSec} s / Cíl: ${telemetry.targetDurationSec} s");
-    debugPrint("Čas na obrazovce: ${telemetry.screenTimeSec} s (Ošetřený: ${telemetry.sanitizedScreenTimeSec} s)");
-    debugPrint("Přetočení: +${telemetry.seekForwardCount}x / -${telemetry.seekBackwardCount}x | Replay: ${telemetry.replayCount}x");
+    debugPrint("Video: ${telemetry.videoDurationSec} s × ${telemetry.prescribedRepetitions} op. -> Cíl: ${telemetry.targetDurationSec} s");
+    debugPrint("Aktivní čas na obrazovce: ${telemetry.screenTimeSec} s (Započteno: ${telemetry.creditedScreenTimeSec} s)");
+    debugPrint("Video puštěno: ${telemetry.videoPlayed} (${telemetry.playCount}x, replay: ${telemetry.replayCount}x, watchtime: ${telemetry.actualWatchtimeSec} s)");
+    debugPrint("Neaktivita (300s): ${telemetry.isIdleDetected}");
     debugPrint("Adherence poměr: ${(telemetry.adherenceRatio * 100).toStringAsFixed(1)} %");
     debugPrint("Klinický status: ${telemetry.status.name}");
     debugPrint("=====================================================");
@@ -305,7 +381,7 @@ class _ExerciseGoState extends State<ExerciseGo> {
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return Dialog(
-          backgroundColor: const Color(0xFFE8F5E9), // Jemná světle zelená barva karty
+          backgroundColor: const Color(0xFFE8F5E9),
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
@@ -316,7 +392,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Zavírací křížek v pravém horním rohu
                 Align(
                   alignment: Alignment.topRight,
                   child: IconButton(
@@ -333,7 +408,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                   ),
                 ),
 
-                // Gratulační ikona poháru
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -377,7 +451,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                 ),
                 const SizedBox(height: 24),
 
-                // Tlačítko pro přechod na statistiky
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -409,7 +482,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                 ),
                 const SizedBox(height: 12),
 
-                // Tlačítko pro zavření a návrat
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
@@ -452,10 +524,12 @@ class _ExerciseGoState extends State<ExerciseGo> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _videoController?.removeListener(_videoListener);
     _videoController?.dispose();
     _scrollController.dispose();
     _hideTimer?.cancel();
+    _inactivityTimer?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
@@ -512,7 +586,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                 color: Colors.black38,
                 child: Stack(
                   children: [
-                    // Tlačítko Zpět v levém horním rohu při zobrazení na celou obrazovku
                     if (_isFullScreen)
                       Positioned(
                         top: 12,
@@ -551,7 +624,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                         ),
                       ),
 
-                    // Středové tlačítko Play / Pauza / Znovu
                     Center(
                       child: IconButton(
                         iconSize: _isFullScreen ? 72 : 56,
@@ -567,7 +639,6 @@ class _ExerciseGoState extends State<ExerciseGo> {
                       ),
                     ),
 
-                    // Spodní ovládací lišta (čas, celá obrazovka, posuvník)
                     Positioned(
                       bottom: 0,
                       left: 0,
@@ -706,291 +777,292 @@ class _ExerciseGoState extends State<ExerciseGo> {
         if (didPop) return;
         if (_isFullScreen) _toggleFullScreen();
       },
-      child: Scaffold(
-        backgroundColor: _isFullScreen ? Colors.black : Colors.teal[100],
-        appBar: _isFullScreen
-            ? null
-            : AppBar(
-          backgroundColor: Colors.teal[700],
-          title: Text(
-            'Cvik ${currentIndex + 1} z ${widget.chosenExercises.length}',
-            style: const TextStyle(color: Colors.white, fontSize: 30),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _registerUserActivity(),
+        onPointerMove: (_) => _registerUserActivity(),
+        child: Scaffold(
+          backgroundColor: _isFullScreen ? Colors.black : Colors.teal[100],
+          appBar: _isFullScreen
+              ? null
+              : AppBar(
+            backgroundColor: Colors.teal[700],
+            title: Text(
+              'Cvik ${currentIndex + 1} z ${widget.chosenExercises.length}',
+              style: const TextStyle(color: Colors.white, fontSize: 30),
+            ),
+            centerTitle: true,
           ),
-          centerTitle: true,
-        ),
-        body: _isFullScreen
-            ? Container(
-          color: Colors.black,
-          width: double.infinity,
-          height: double.infinity,
-          child: _buildVideoPlayer(
-              isInitialized, position, duration, isFinished),
-        )
-            : SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: _scrollController,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Kategorie cviku
-                        Text(
-                          currentExercise.category.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
-                            color: Colors.teal[800],
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-
-                        // Název cviku
-                        Text(
-                          currentExercise.name,
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.teal[900],
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 15),
-
-                        // Přehrávač videa na výšku bez černých okrajů po stranách
-                        Center(
-                          child: Container(
-                            height: 310,
-                            decoration: BoxDecoration(
-                              color: Colors.black,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withAlpha(45),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+          body: _isFullScreen
+              ? Container(
+            color: Colors.black,
+            width: double.infinity,
+            height: double.infinity,
+            child: _buildVideoPlayer(
+                isInitialized, position, duration, isFinished),
+          )
+              : SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            currentExercise.category.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.1,
+                              color: Colors.teal[800],
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: AspectRatio(
-                                aspectRatio: videoAspectRatio,
-                                child: _buildVideoPlayer(isInitialized,
-                                    position, duration, isFinished),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 4),
+
+                          Text(
+                            currentExercise.name,
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.teal[900],
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 15),
+
+                          Center(
+                            child: Container(
+                              height: 310,
+                              decoration: BoxDecoration(
+                                color: Colors.black,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withAlpha(45),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: AspectRatio(
+                                  aspectRatio: videoAspectRatio,
+                                  child: _buildVideoPlayer(isInitialized,
+                                      position, duration, isFinished),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 15),
+                          const SizedBox(height: 15),
 
-                        // Informační štítek s počtem opakování od lékaře
-                        if (widget.exerciseRepetitions[
-                        currentExercise.name] !=
-                            null) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.teal[50],
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                  color: Colors.teal.shade700,
-                                  width: 1.5),
+                          if (widget.exerciseRepetitions[
+                          currentExercise.name] !=
+                              null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.teal[50],
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: Colors.teal.shade700,
+                                    width: 1.5),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.repeat_rounded,
+                                    color: Colors.teal[800],
+                                    size: 28,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Počet opakování: ${widget.exerciseRepetitions[currentExercise.name]}×',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.teal[900],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            const SizedBox(height: 15),
+                          ],
+
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  Icons.repeat_rounded,
-                                  color: Colors.teal[800],
-                                  size: 28,
-                                ),
-                                const SizedBox(width: 10),
                                 Text(
-                                  'Počet opakování: ${widget.exerciseRepetitions[currentExercise.name]}×',
+                                  'Postup cvičení:',
                                   style: TextStyle(
-                                    fontSize: 22,
+                                    fontSize: 24,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.teal[900],
                                   ),
                                 ),
+                                const SizedBox(height: 10),
+                                ...List.generate(
+                                  currentExercise.steps.length,
+                                      (stepIndex) {
+                                    final stepText =
+                                    currentExercise.steps[stepIndex];
+
+                                    return Padding(
+                                      padding:
+                                      const EdgeInsets.only(bottom: 8),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey[50],
+                                          borderRadius:
+                                          BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: Colors.grey[300]!,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${stepIndex + 1}. $stepText',
+                                          style: const TextStyle(
+                                            fontSize: 22,
+                                            height: 1.4,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 15),
-                        ],
 
-                        // Karta s čistě očíslovaným postupem cvičení
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Postup cvičení:',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.teal[900],
+                          if (currentExercise.equipment != null &&
+                              currentExercise.equipment!.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.amber[50],
+                                border: Border.all(
+                                  color: Colors.amber.shade700,
+                                  width: 1.5,
                                 ),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              const SizedBox(height: 10),
-                              ...List.generate(
-                                currentExercise.steps.length,
-                                    (stepIndex) {
-                                  final stepText =
-                                  currentExercise.steps[stepIndex];
-
-                                  return Padding(
-                                    padding:
-                                    const EdgeInsets.only(bottom: 8),
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 10,
+                              child: Row(
+                                crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.info_outline,
+                                    color: Colors.amber[900],
+                                    size: 26,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      currentExercise.equipment!,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.amber[900],
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.grey[50],
-                                        borderRadius:
-                                        BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: Colors.grey[300]!,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        '${stepIndex + 1}. $stepText',
-                                        style: const TextStyle(
-                                          fontSize: 22,
-                                          height: 1.4,
-                                          color: Colors.black87,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Karta s pomůckami a upozorněním
-                        if (currentExercise.equipment != null &&
-                            currentExercise.equipment!.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.amber[50],
-                              border: Border.all(
-                                color: Colors.amber.shade700,
-                                width: 1.5,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.info_outline,
-                                  color: Colors.amber[900],
-                                  size: 26,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    currentExercise.equipment!,
-                                    style: TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.amber[900],
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-                // Spodní navigační tlačítka (Předchozí / Další cvik)
-                Row(
-                  children: [
-                    if (currentIndex > 0) ...[
-                      Expanded(
-                        flex: 2,
-                        child: OutlinedButton(
-                          onPressed: _previousExercise,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: Colors.teal[900],
-                            side: BorderSide(
-                              color: Colors.teal.shade700,
-                              width: 2,
+                  Row(
+                    children: [
+                      if (currentIndex > 0) ...[
+                        Expanded(
+                          flex: 2,
+                          child: OutlinedButton(
+                            onPressed: _previousExercise,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: Colors.teal[900],
+                              side: BorderSide(
+                                color: Colors.teal.shade700,
+                                width: 2,
+                              ),
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
+                            child: const Text(
+                              'Předchozí',
+                              style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(
+                        flex: 3,
+                        child: ElevatedButton(
+                          onPressed: _nextExercise,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.teal[700],
                             padding:
                             const EdgeInsets.symmetric(vertical: 15),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            'Předchozí',
-                            style: TextStyle(
-                              fontSize: 21,
+                          child: Text(
+                            currentIndex ==
+                                widget.chosenExercises.length - 1
+                                ? 'Dokončit cvičení'
+                                : 'Další cvik',
+                            style: const TextStyle(
+                              fontSize: 22,
+                              color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
                     ],
-                    Expanded(
-                      flex: 3,
-                      child: ElevatedButton(
-                        onPressed: _nextExercise,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.teal[700],
-                          padding:
-                          const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          currentIndex ==
-                              widget.chosenExercises.length - 1
-                              ? 'Dokončit cvičení'
-                              : 'Další cvik',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
