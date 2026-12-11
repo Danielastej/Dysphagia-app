@@ -9,13 +9,32 @@ class StatsService {
   static final _prefs = SharedPreferencesAsync();
   static final _firestore = FirebaseFirestore.instance;
 
-  /// Uloží celou relaci DailySession lokálně a pokusí se ji odeslat do Firestore
-  static Future<void> saveSession(DailySession session) async {
+  /// Uloží validovanou relaci DailySession lokálně a pokusí se ji odeslat do Firestore
+  static Future<void> saveSession(DailySession rawSession) async {
+    // Validace vstupních dat podle rámce Kahn et al. (2016)
+    final session = rawSession.validateAndSanitize();
+
     final list = await _prefs.getStringList('sessions_history') ?? [];
+
+    // Uniqueness Plausibility: zabránění duplicitnímu uložení téže relace
+    final alreadyExists = list.any((item) {
+      try {
+        final decoded = jsonDecode(item) as Map<String, dynamic>;
+        return decoded['sessionId'] == session.sessionId;
+      } catch (_) {
+        return false;
+      }
+    });
+    if (alreadyExists) {
+      debugPrint('Relace ${session.sessionId} již existuje, duplicitní uložení přeskočeno.');
+      return;
+    }
+
     final sessionMap = session.toJson();
 
     // Pokus o odeslání do Firestore (ignorujeme demo režim lékaře)
-    if (session.patientId != 'demo_patient' && session.patientId.isNotEmpty) {
+    if (session.patientId != 'demo_patient' &&
+        session.patientId != 'unknown_patient') {
       try {
         sessionMap['isSyncedToFirebase'] = true;
         await _firestore

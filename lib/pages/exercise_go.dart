@@ -27,6 +27,7 @@ class _ExerciseGoState extends State<ExerciseGo> with WidgetsBindingObserver {
   VideoPlayerController? _videoController;
   bool _hasVideoError = false;
   final ScrollController _scrollController = ScrollController();
+  bool _isCompletingSession = false;
 
   late final DateTime _sessionStartTime;
   final Map<int, ExerciseTelemetry> _telemetryByIndex = {};
@@ -334,6 +335,8 @@ class _ExerciseGoState extends State<ExerciseGo> with WidgetsBindingObserver {
 
   /// Přechod na další cvik nebo dokončení celé relace
   Future<void> _nextExercise() async {
+    if (_isCompletingSession) return;
+
     if (_isFullScreen) {
       await _toggleFullScreen();
     }
@@ -346,6 +349,7 @@ class _ExerciseGoState extends State<ExerciseGo> with WidgetsBindingObserver {
       });
       await _initializeVideo();
     } else {
+      _isCompletingSession = true;
       final currentUserId =
           FirebaseAuth.instance.currentUser?.uid ?? 'demo_patient';
 
