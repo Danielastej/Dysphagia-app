@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:a_dysfagie/data/stats_service.dart';
+import 'package:a_dysfagie/data/pdf_report_service.dart';
+import 'package:printing/printing.dart';
+import 'package:a_dysfagie/data/pdf_report_service.dart';
+import 'package:printing/printing.dart';
 
 class StatisticsPage extends StatefulWidget {
   final String? patientId;
@@ -144,6 +148,23 @@ class _StatisticsPageState extends State<StatisticsPage> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          if (_isDoctorView && !isLoading)
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf),
+              tooltip: 'Vygenerovat PDF zprávu',
+              onPressed: () async {
+                final pdfBytes = await PdfReportService.generateReportPdf(
+                  patientId: widget.patientId!,
+                  sessions: patientSessions,
+                );
+                await Printing.layoutPdf(
+                  onLayout: (_) async => pdfBytes,
+                  name: 'zprava_${widget.patientId}.pdf',
+                );
+              },
+            ),
+        ],
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
